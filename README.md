@@ -89,6 +89,12 @@ git clone https://github.com/aranluxman/RePlay.git
 cd RePlay && ./build.sh
 ```
 
+Install the app it made (replacing any older copy):
+
+```bash
+rm -rf /Applications/RePlay.app && ditto dist/RePlay.app /Applications/RePlay.app && open /Applications/RePlay.app
+```
+
 `build.sh` builds a universal (arm64 + x86_64) release binary, packages `dist/RePlay.app`
 (with `LSUIElement` so there's no Dock icon), ad-hoc signs it with `codesign --force --deep -s -`,
 and zips it to `dist/RePlay.zip`.

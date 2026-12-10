@@ -26,18 +26,43 @@ fi
 
 echo "==> Swift: $(swift --version 2>&1 | head -n 1)"
 
+# Never leave a half-built app behind: if any step fails, remove it.
+rm -rf "$APP" "$ZIP"
+build_ok=0
+cleanup() {
+    if [[ $build_ok -ne 1 ]]; then
+        rm -rf "$APP" "$ZIP"
+        echo "error: build failed, so no RePlay.app was made. See the messages above." >&2
+    fi
+}
+trap cleanup EXIT
+
 # 1. Build a release binary for each architecture, then join them with lipo.
+#    Each architecture gets its own scratch folder: newer SwiftPM versions use the same
+#    output folder for every triple, so one build would overwrite the other.
+STAGE=".build/universal"
+rm -rf "$STAGE"
+mkdir -p "$STAGE"
 binaries=()
 for arch in arm64 x86_64; do
     triple="$arch-apple-macosx$MIN_MACOS"
+    scratch=".build/$arch"
     echo "==> Building for $arch"
-    swift build -c release --triple "$triple"
-    bin_dir="$(swift build -c release --triple "$triple" --show-bin-path)"
-    binaries+=("$bin_dir/$APP_NAME")
+    swift build -c release --triple "$triple" --scratch-path "$scratch"
+    bin_dir="$(swift build -c release --triple "$triple" --scratch-path "$scratch" --show-bin-path)"
+
+    # Copy the binary out straight away, then make sure it really is this architecture.
+    out="$STAGE/$APP_NAME-$arch"
+    cp "$bin_dir/$APP_NAME" "$out"
+    built_archs="$(lipo -archs "$out")"
+    if [[ "$built_archs" != "$arch" ]]; then
+        echo "error: expected an $arch binary but got: $built_archs ($bin_dir/$APP_NAME)" >&2
+        exit 1
+    fi
+    binaries+=("$out")
 done
 
 echo "==> Creating $APP"
-rm -rf "$APP" "$ZIP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 lipo -create "${binaries[@]}" -output "$APP/Contents/MacOS/$APP_NAME"
 lipo -info "$APP/Contents/MacOS/$APP_NAME"
@@ -97,6 +122,10 @@ codesign --verify --verbose "$APP"
 echo "==> Zipping"
 ditto -c -k --keepParent "$APP" "$ZIP"
 
+build_ok=1
 echo
 echo "Done: $APP"
 echo "      $ZIP ($(du -h "$ZIP" | cut -f1))"
+echo
+echo "To install, run:"
+echo "  rm -rf /Applications/$APP_NAME.app && ditto \"$APP\" /Applications/$APP_NAME.app && open /Applications/$APP_NAME.app"
