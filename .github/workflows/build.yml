@@ -15,8 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Two runners, so both the current and the previous Swift compiler are checked.
-        os: [macos-14, macos-15]
+        # Two runners, so more than one Swift compiler version is checked.
+        os: [macos-15, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
