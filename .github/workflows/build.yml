@@ -1,0 +1,51 @@
+name: Build
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # Two runners, so both the current and the previous Swift compiler are checked.
+        os: [macos-14, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build RePlay.app
+        run: |
+          set -o pipefail
+          ./build.sh 2>&1 | tee build.log
+
+      - name: Report compiler errors and warnings
+        if: always()
+        run: |
+          [ -f build.log ] || exit 0
+          # Annotations show up on the run summary page, so problems are easy to find.
+          errors=$(grep -E ": error: " build.log | sort -u | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          warnings=$(grep -E ": warning: " build.log | sort -u | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          [ -n "$errors" ] && echo "::error title=Compiler errors::${errors}"
+          [ -n "$warnings" ] && echo "::warning title=Compiler warnings::${warnings}"
+          exit 0
+
+      - name: Upload RePlay.zip
+        if: success() && matrix.os == 'macos-15'
+        uses: actions/upload-artifact@v4
+        with:
+          name: RePlay
+          path: dist/RePlay.zip
+
+      - name: Publish GitHub release
+        if: success() && matrix.os == 'macos-15' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/RePlay.zip --title "RePlay $GITHUB_REF_NAME" --generate-notes
