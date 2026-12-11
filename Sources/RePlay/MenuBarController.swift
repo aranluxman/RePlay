@@ -44,11 +44,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         case .recording:
             button.image = Self.symbol("repeat")
             button.contentTintColor = .systemRed
-            button.toolTip = "RePlay: recording (F8 or F10 to stop)"
+            button.toolTip = "RePlay: recording (F8, F10 or Esc 3 times to stop)"
         case .playing:
             button.image = Self.symbol("play.circle.fill")
             button.contentTintColor = .controlAccentColor
-            button.toolTip = "RePlay: playing (F10 to stop)"
+            button.toolTip = "RePlay: playing (F10 or Esc 3 times to stop)"
         }
     }
 

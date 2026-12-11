@@ -67,7 +67,9 @@ final class AppController {
     private var floatingBar: FloatingBar!
     private var uiTimer: Timer?
 
-    private(set) var state: AppState = .idle
+    private(set) var state: AppState = .idle {
+        didSet { hotkeys.isBusy = state != .idle }
+    }
     private(set) var recording: Recording?
     private var recordingActions = 0
     private var playTotal = 1
@@ -159,6 +161,17 @@ final class AppController {
         case .record: toggleRecording()
         case .play: play()
         case .stop: stop()
+        case .emergencyStop: emergencyStop()
+        }
+    }
+
+    /// Esc pressed 3 times quickly: stop whatever is running. When recording, the Esc
+    /// presses are left out of the recording.
+    private func emergencyStop() {
+        switch state {
+        case .recording: stopRecording(trimEmergencyStop: true)
+        case .playing: player.stop()
+        case .idle: break
         }
     }
 
@@ -193,9 +206,9 @@ final class AppController {
         refreshUI()
     }
 
-    private func stopRecording() {
+    private func stopRecording(trimEmergencyStop: Bool = false) {
         guard state == .recording else { return }
-        if let finished = recorder.stop() {
+        if let finished = recorder.stop(trimEmergencyStop: trimEmergencyStop) {
             keepRecording(finished)
         }
         state = .idle

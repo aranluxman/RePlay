@@ -7,15 +7,27 @@ import Foundation
 /// almost nothing when idle. The hotkey presses are swallowed, so they never reach other apps
 /// and are never recorded. The keys are matched by key code, so they work with or without fn
 /// held down (on MacBooks the top row sends media keys unless fn is held).
+///
+/// Emergency stop: pressing Esc 3 times quickly also stops recording or playback. Esc is a
+/// normal key on every keyboard (no fn needed), and the presses still reach other apps.
 final class HotkeyManager {
     enum Action {
         case record
         case play
         case stop
+        /// Esc pressed 3 times quickly.
+        case emergencyStop
     }
 
     /// Called on the main thread.
     var handler: ((Action) -> Void)?
+
+    /// Set by the app while recording or playing. Then F10 stops no matter which modifier
+    /// keys seem to be held (a replay can leave ⌘ or ⌥ looking pressed for a moment).
+    var isBusy = false
+
+    /// Times (monotonic clock) of recent Esc presses, for the triple-Esc emergency stop.
+    private var escapePresses: [Double] = []
 
     private var tap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
@@ -64,6 +76,7 @@ final class HotkeyManager {
         tap = nil
         runLoopSource = nil
         swallowedKeys.removeAll()
+        escapePresses.removeAll()
     }
 
     fileprivate func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
@@ -78,6 +91,11 @@ final class HotkeyManager {
         }
 
         let code = event.getIntegerValueField(.keyboardEventKeycode)
+        if code == ReplayConstants.keyEscape {
+            if type == .keyDown { countEscapePress(event) }
+            // Esc is never swallowed: it still works normally in other apps.
+            return Unmanaged.passUnretained(event)
+        }
         guard let action = Self.action(for: code) else {
             return Unmanaged.passUnretained(event)
         }
@@ -88,8 +106,10 @@ final class HotkeyManager {
         }
 
         // Leave cmd/ctrl/option + F-key shortcuts alone for other apps. fn and shift are fine.
+        // While busy, F10 always stops, so a replayed modifier key can't block it.
         let blocking: CGEventFlags = [.maskCommand, .maskControl, .maskAlternate]
-        if !event.flags.intersection(blocking).isEmpty {
+        let alwaysAllowed = isBusy && action == .stop
+        if !alwaysAllowed && !event.flags.intersection(blocking).isEmpty {
             return Unmanaged.passUnretained(event)
         }
 
@@ -102,6 +122,20 @@ final class HotkeyManager {
             }
         }
         return nil
+    }
+
+    /// Counts Esc presses. The third one within the time window sends a stop.
+    private func countEscapePress(_ event: CGEvent) {
+        // Holding Esc down doesn't count as more presses.
+        if event.getIntegerValueField(.keyboardEventAutorepeat) != 0 { return }
+        let now = monotonicNow()
+        escapePresses.append(now)
+        escapePresses.removeAll { now - $0 > ReplayConstants.escapeStopWindow }
+        guard escapePresses.count >= ReplayConstants.escapePressesToStop else { return }
+        escapePresses.removeAll()
+        DispatchQueue.main.async { [weak self] in
+            self?.handler?(.emergencyStop)
+        }
     }
 
     private static func action(for keyCode: Int64) -> Action? {

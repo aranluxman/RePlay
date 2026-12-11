@@ -87,12 +87,26 @@ final class Recorder {
     }
 
     /// Stops recording and returns what was recorded.
-    func stop() -> Recording? {
+    /// With trimEmergencyStop, the Esc presses used to stop (and anything after them) are cut
+    /// off the end, so they aren't replayed.
+    func stop(trimEmergencyStop: Bool = false) -> Recording? {
         guard isRecording else { return nil }
         flushPendingMove()
         removeTap()
         isRecording = false
-        let duration = rounded(max(monotonicNow() - startTime, events.last?.t ?? 0), places: 3)
+        var duration = rounded(max(monotonicNow() - startTime, events.last?.t ?? 0), places: 3)
+        if trimEmergencyStop {
+            // The stopping presses all happened within the last escapeStopWindow seconds.
+            let cutoff = duration - ReplayConstants.escapeStopWindow - 0.25
+            let isEscape: (RecordedEvent) -> Bool = { event in
+                guard event.kind == .keyDown, let key = event.key else { return false }
+                return Int64(key) == ReplayConstants.keyEscape && event.t >= cutoff
+            }
+            if let cut = events.firstIndex(where: isEscape) {
+                duration = events[cut].t
+                events.removeSubrange(cut...)
+            }
+        }
         let recording = Recording(createdAt: Date(), duration: duration, events: events)
         events = []
         return recording

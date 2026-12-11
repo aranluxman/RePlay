@@ -66,6 +66,7 @@ echo "==> Creating $APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 lipo -create "${binaries[@]}" -output "$APP/Contents/MacOS/$APP_NAME"
 lipo -info "$APP/Contents/MacOS/$APP_NAME"
+cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
 # 2. Info.plist. LSUIElement hides the Dock icon (menu bar app).
 cat > "$APP/Contents/Info.plist" <<PLIST
@@ -75,6 +76,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <dict>
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleExecutable</key>
     <string>$APP_NAME</string>
     <key>CFBundleIdentifier</key>
@@ -104,7 +107,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>NSHumanReadableCopyright</key>
     <string>Copyright © 2026 Intelligent Automations. MIT License.</string>
     <key>NSAccessibilityUsageDescription</key>
-    <string>RePlay needs Accessibility access to replay your recorded clicks and keystrokes, and to use the F8, F9 and F10 hotkeys.</string>
+    <string>RePlay needs Accessibility access to replay your recorded clicks and keystrokes, and to use the F8, F9 and F10 hotkeys (and Esc 3 times to stop).</string>
     <key>NSInputMonitoringUsageDescription</key>
     <string>RePlay needs Input Monitoring access to record your mouse and keyboard actions.</string>
 </dict>
