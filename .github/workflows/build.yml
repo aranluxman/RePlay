@@ -15,7 +15,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Two runners, so more than one Swift compiler version is checked.
+        # Two runners, so more than one Swift compiler version is checked. The zip and the
+        # release come from macos-latest: in Dec 2026 macos-15 jobs sometimes got no machine at all.
         os: [macos-15, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
@@ -38,14 +39,14 @@ jobs:
           exit 0
 
       - name: Upload RePlay.zip
-        if: success() && matrix.os == 'macos-15'
+        if: success() && matrix.os == 'macos-latest'
         uses: actions/upload-artifact@v4
         with:
           name: RePlay
           path: dist/RePlay.zip
 
       - name: Publish GitHub release
-        if: success() && matrix.os == 'macos-15' && startsWith(github.ref, 'refs/tags/v')
+        if: success() && matrix.os == 'macos-latest' && startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
