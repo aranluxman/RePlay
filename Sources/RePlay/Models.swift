@@ -16,9 +16,15 @@ enum ReplayConstants {
     static let keyF8: Int64 = 0x64
     static let keyF9: Int64 = 0x65
     static let keyF10: Int64 = 0x6D
+    static let keyEscape: Int64 = 0x35
     static let keyFn: Int64 = 0x3F
     static let keyCapsLock: Int64 = 0x39
     static let hotkeyCodes: Set<Int64> = [keyF8, keyF9, keyF10]
+
+    /// Pressing Esc this many times in a row stops recording or playback (emergency stop).
+    static let escapePressesToStop = 3
+    /// The Esc presses must all land within this many seconds.
+    static let escapeStopWindow: Double = 1.5
 
     /// Mouse moves and drags are throttled to this rate so files stay small.
     static let mouseMovesPerSecond: Double = 60

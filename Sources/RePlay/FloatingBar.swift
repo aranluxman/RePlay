@@ -87,7 +87,7 @@ final class FloatingBar: NSObject {
 
         recordButton = makeButton(symbol: "record.circle", tip: "Record (F8)", action: #selector(recordClicked))
         playButton = makeButton(symbol: "play.fill", tip: "Play (F9)", action: #selector(playClicked))
-        stopButton = makeButton(symbol: "stop.fill", tip: "Stop (F10)", action: #selector(stopClicked))
+        stopButton = makeButton(symbol: "stop.fill", tip: "Stop (F10, or press Esc 3 times)", action: #selector(stopClicked))
         settingsButton = makeButton(symbol: "gearshape", tip: "Settings", action: #selector(settingsClicked))
 
         statusLabel.isEditable = false

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- RePlay app icon. A loop arrow (replay) around a play button, on a macOS-style tile. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#232B4D"/>
+      <stop offset="1" stop-color="#0C1022"/>
+    </linearGradient>
+    <linearGradient id="loop" gradientUnits="userSpaceOnUse" x1="267" y1="267" x2="757" y2="757">
+      <stop offset="0" stop-color="#FFB347"/>
+      <stop offset="0.5" stop-color="#FF5E62"/>
+      <stop offset="1" stop-color="#C13CFF"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FF5E62" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#FF5E62" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.10"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <!-- Tile: 824x824, the standard macOS icon grid size, with a drop shadow. -->
+  <g filter="url(#shadow)">
+    <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#tile)"/>
+  </g>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#shine)"/>
+  <rect x="101.5" y="101.5" width="821" height="821" rx="184.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="3"/>
+
+  <circle cx="512" cy="512" r="330" fill="url(#glow)"/>
+
+  <!-- Loop arrow: a 300 degree arc (radius 245) running clockwise from the bottom right,
+       round the left, to the top right, where the arrowhead points into the gap. -->
+  <path d="M 724.2 634.5 A 245 245 0 1 1 724.2 389.5"
+        fill="none" stroke="url(#loop)" stroke-width="64" stroke-linecap="round"/>
+  <path d="M 787 336 L 766 462 L 650 412 Z" fill="url(#loop)" stroke="url(#loop)" stroke-width="22" stroke-linejoin="round"/>
+
+  <!-- Play triangle, nudged right so it looks centred. -->
+  <path d="M 462 400 L 612 512 L 462 624 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="34" stroke-linejoin="round"/>
+</svg>
