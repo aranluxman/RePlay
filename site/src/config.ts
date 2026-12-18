@@ -3,4 +3,3 @@
 export const GITHUB_URL = 'https://github.com/aranluxman/RePlay'
 export const DOWNLOAD_URL = `${GITHUB_URL}/releases/latest/download/RePlay.zip`
 export const RELEASES_URL = `${GITHUB_URL}/releases`
-export const QUARANTINE_FIX = 'xattr -dr com.apple.quarantine /Applications/RePlay.app'

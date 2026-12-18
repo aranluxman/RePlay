@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { downloadIcon } from '@raydenui/ui/icons'
 import { Button } from '@raydenui/ui'
 import { DOWNLOAD_URL } from '../config'
+import { DownloadGuide } from './FirstOpen'
 import { useReducedMotion } from '../lib/hooks'
 import type { LoopScene } from '../hero/loopScene'
 
@@ -112,7 +113,8 @@ export function Hero() {
               How to install
             </Button>
           </div>
-          <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[0.9rem] text-mist-500">
+          <DownloadGuide />
+          <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[0.9rem] text-mist-500">
             {['Free and open source', 'macOS 13 Ventura or later', 'Apple Silicon and Intel'].map((t) => (
               <li key={t} className="flex items-center gap-2">
                 <span className="loop-line size-1.5 rounded-full" aria-hidden />

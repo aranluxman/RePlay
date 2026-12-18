@@ -1,7 +1,8 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
-import { downloadIcon, checkIcon, copyIcon } from '@raydenui/ui/icons'
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, Badge, Button, Tab, Tabs } from '@raydenui/ui'
-import { DOWNLOAD_URL, GITHUB_URL, QUARANTINE_FIX } from '../config'
+import type { CSSProperties, ReactNode } from 'react'
+import { downloadIcon } from '@raydenui/ui/icons'
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger, Badge, Button } from '@raydenui/ui'
+import { DOWNLOAD_URL, GITHUB_URL } from '../config'
+import { FirstOpenSteps } from './FirstOpen'
 import { LoopMark } from './Icons'
 
 const d = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
@@ -53,22 +54,6 @@ function DragToApps() {
             <AppTile label="RePlay" highlight />
           </div>
         </div>
-      </div>
-    </Mini>
-  )
-}
-
-function RightClickMenu() {
-  return (
-    <Mini>
-      <div className="flex items-start gap-4">
-        <AppTile label="RePlay" highlight />
-        <ul className="w-40 rounded-lg border border-grey-200 bg-white p-1 text-[13px] text-grey-700 shadow-lg">
-          <li className="rounded-md bg-primary-500 px-2.5 py-1 font-medium text-white">Open</li>
-          <li className="px-2.5 py-1">Show Package Contents</li>
-          <li className="my-1 h-px bg-grey-100" />
-          <li className="px-2.5 py-1 text-grey-400">Move to Trash</li>
-        </ul>
       </div>
     </Mini>
   )
@@ -155,55 +140,6 @@ function Step({ n, title, children, visual, delay = 0 }: { n: number; title: str
   )
 }
 
-function CopyCommand() {
-  const [copied, setCopied] = useState(false)
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(QUARANTINE_FIX)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1800)
-    } catch {
-      setCopied(false)
-    }
-  }
-  return (
-    <div className="flex min-w-0 items-center gap-2 rounded-xl bg-grey-900 p-1.5 pl-4">
-      <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap py-2 font-mono text-[13px] text-[#ffd0b8]">{QUARANTINE_FIX}</code>
-      <Button variant="grey" size="sm" icon={copied ? checkIcon : copyIcon} iconPosition="leading" onClick={copy} aria-live="polite">
-        {copied ? 'Copied' : 'Copy'}
-      </Button>
-    </div>
-  )
-}
-
-function FirstOpen() {
-  const [os, setOs] = useState('15')
-  return (
-    <>
-      <p>RePlay isn't from the App Store, so the first time macOS asks you to confirm. Which macOS do you have?</p>
-      <Tabs variant="pill" value={os} onValueChange={setOs} className="!mt-4">
-        <Tab value="15">macOS 15 Sequoia or newer</Tab>
-        <Tab value="13">macOS 13 or 14</Tab>
-      </Tabs>
-      {os === '15' ? (
-        <ol className="list-decimal space-y-1.5 pl-5 marker:text-grey-400">
-          <li>Double-click RePlay. macOS says it can't be opened. Click <b className="text-grey-800">Done</b>.</li>
-          <li>Open <b className="text-grey-800">System Settings → Privacy &amp; Security</b>.</li>
-          <li>Scroll down and click <b className="text-grey-800">Open Anyway</b> next to RePlay, then confirm with your password or Touch ID.</li>
-        </ol>
-      ) : (
-        <ol className="list-decimal space-y-1.5 pl-5 marker:text-grey-400">
-          <li>In Applications, <b className="text-grey-800">right-click</b> (or Control-click) RePlay.</li>
-          <li>Choose <b className="text-grey-800">Open</b>, then click <b className="text-grey-800">Open</b> again.</li>
-        </ol>
-      )}
-      <p className="text-[0.95rem] text-grey-500">
-        Not sure? Click the Apple menu → <b className="font-semibold text-grey-700">About This Mac</b>. You only do this once.
-      </p>
-    </>
-  )
-}
-
 /* --------------------------------------------------------------- section */
 
 const needs = [
@@ -261,17 +197,17 @@ export function Install() {
               Open Finder, then drag <b className="text-grey-800">RePlay</b> from Downloads into your <b className="text-grey-800">Applications</b> folder.
             </p>
           </Step>
-          <Step n={3} title="Open it the first time" visual={<div className="space-y-3"><OpenAnyway /><RightClickMenu /></div>}>
-            <FirstOpen />
-            <div className="!mt-6 rounded-xl border border-grey-200 bg-white p-4">
-              <p className="text-[15px] text-grey-700">
-                <b className="text-grey-900">macOS says RePlay is "damaged"?</b> It isn't. Open the <b>Terminal</b> app, paste this,
-                press Return, then open RePlay again:
-              </p>
-              <div className="mt-3">
-                <CopyCommand />
-              </div>
+          <Step n={3} title="Open RePlay from Applications" visual={<OpenAnyway />}>
+            <p id="first-open" className="scroll-mt-24">
+              Double-click RePlay. If you see <strong>“RePlay” Not Opened</strong>, follow these steps.
+            </p>
+            <div className="rounded-xl border border-grey-200 bg-white p-4 text-grey-700">
+              <FirstOpenSteps />
             </div>
+            <p className="text-sm">
+              If macOS says RePlay is damaged or will harm your Mac, stop and{' '}
+              <a href="https://support.apple.com/en-us/102445" className="underline underline-offset-4">check Apple’s guidance</a>.
+            </p>
           </Step>
           <Step n={4} title="Turn on two permissions" visual={<Permissions />}>
             <p>
@@ -307,13 +243,13 @@ export function Install() {
 
 const faqs: { q: string; a: ReactNode }[] = [
   {
-    q: 'Why does my Mac warn me about RePlay? Is it safe?',
+    q: 'Why does my Mac say “RePlay” Not Opened?',
     a: (
       <>
-        Apple charges developers $99 a year to "notarize" apps. RePlay is a free project that isn't notarized, so macOS asks
-        you to confirm once. The code is fully open on{' '}
-        <a href={GITHUB_URL} className="font-medium text-primary-500 underline underline-offset-2">GitHub</a>, so anyone can
-        check exactly what it does.
+        Apple hasn’t notarized this version. If you trust the download and know it hasn’t been altered,
+        click <strong>Done</strong>, then go to <strong>System Settings → Privacy &amp; Security</strong> and
+        click <strong>Open Anyway</strong> next to RePlay.{' '}
+        <a href="#first-open" className="font-medium underline underline-offset-4">See all the steps</a>.
       </>
     ),
   },
