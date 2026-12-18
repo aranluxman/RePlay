@@ -16,6 +16,9 @@ const vertex = /* glsl */ `
   uniform float uTime;
   uniform float uPixelRatio;
   uniform float uScale;
+  uniform vec2  uPointer;   // pointer on the z=0 plane, in scene units
+  uniform float uPush;      // 0..1, how hard points dodge the pointer
+  uniform float uScatter;   // 0..1, scroll-driven explode
   attribute float aU;       // start position along the arc 0..1 (or -1 for static points)
   attribute float aSpeed;
   attribute vec3  aOffset;  // radial, z, unused  (or static xyz when aU < 0)
@@ -54,6 +57,19 @@ const vertex = /* glsl */ `
       vColor = isPlay ? vec3(1.0, 0.97, 0.95) : loopColor(pos.xy);
       vAlpha = twinkle * (isPlay ? 0.9 : 1.0);
     }
+    // Dodge the pointer: points within ~1.3 units slide away and lift toward the viewer.
+    vec2 away = pos.xy - uPointer;
+    float dist = length(away);
+    float push = (1.0 - smoothstep(0.0, 0.95, dist)) * uPush;
+    pos.xy += normalize(away + 1e-4) * push * 0.32;
+    pos.z  += push * 0.6;
+    vAlpha *= 1.0 + push * 0.5;
+
+    // Scroll scatter: every point flies out along its own random direction.
+    vec3 dir = normalize(vec3(sin(aSeed * 91.7), cos(aSeed * 47.3), sin(aSeed * 13.1 + 1.0)));
+    pos += dir * uScatter * (1.5 + aSeed * 3.5);
+    vAlpha *= 1.0 - uScatter * 0.7;
+
     vec4 mv = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mv;
     gl_PointSize = aSize * uPixelRatio * (uScale / -mv.z);
@@ -98,6 +114,8 @@ export type LoopScene = {
   stop: () => void
   setPointer: (x: number, y: number) => void
   setScroll: (p: number) => void
+  /** Pointer in canvas NDC (-1..1); active=false lets the points flow back. */
+  setDodge: (x: number, y: number, active: boolean) => void
   dispose: () => void
 }
 
@@ -177,6 +195,9 @@ export function createLoopScene(canvas: HTMLCanvasElement, opts: { reducedMotion
     uTime: { value: opts.reducedMotion ? 6 : 0 },
     uPixelRatio: { value: dpr },
     uScale: { value: 30 },
+    uPointer: { value: new THREE.Vector2(99, 99) },
+    uPush: { value: 0 },
+    uScatter: { value: 0 },
   }
   const material = new THREE.ShaderMaterial({
     vertexShader: vertex,
@@ -188,13 +209,77 @@ export function createLoopScene(canvas: HTMLCanvasElement, opts: { reducedMotion
   })
 
   const group = new THREE.Group()
-  group.add(new THREE.Points(geometry, material))
+  const points = new THREE.Points(geometry, material)
+  points.renderOrder = 2
+  group.add(points)
   scene.add(group)
+
+  // Liquid glass: a fresnel shell. Only grazing angles light up (the bright rim you see on real
+  // glass), with a thin-film iridescent tint and a specular band that slides with the tilt.
+  const glassUniforms = { uOpacity: { value: 1 }, uTime: uniforms.uTime }
+  const glassMat = new THREE.ShaderMaterial({
+    uniforms: glassUniforms,
+    vertexShader: /* glsl */ `
+      varying vec3 vN;
+      varying vec3 vV;
+      varying vec3 vW;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vN = normalize(normalMatrix * normal);
+        vV = normalize(-mv.xyz);
+        vW = position;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uOpacity;
+      uniform float uTime;
+      varying vec3 vN;
+      varying vec3 vV;
+      varying vec3 vW;
+      void main() {
+        float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+        float rim = pow(f, 3.0);
+        // thin-film rainbow, shifted by view angle and position
+        float h = f * 2.2 + vW.x * 0.15 + vW.y * 0.1 + uTime * 0.05;
+        vec3 film = 0.6 + 0.4 * cos(6.2831 * (h + vec3(0.0, 0.33, 0.67)));
+        // a soft specular streak from the top-left light
+        float spec = pow(max(dot(reflect(-normalize(vV), normalize(vN)), normalize(vec3(-0.5, 0.8, 0.6))), 0.0), 24.0);
+        vec3 col = mix(vec3(1.0), film, 0.55) * rim + vec3(spec) * 0.9;
+        float a = (rim * 0.75 + spec * 0.8 + 0.025) * uOpacity;
+        gl_FragColor = vec4(col, a);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  })
+  const tube = new THREE.Mesh(
+    new THREE.TorusGeometry(R, TUBE * 1.55, opts.small ? 24 : 40, opts.small ? 120 : 220, SWEEP),
+    glassMat,
+  )
+  tube.rotation.z = TAIL - SWEEP
+  tube.renderOrder = 1
+  group.add(tube)
+
+  const beadGeo = new THREE.SphereGeometry(1, opts.small ? 24 : 40, opts.small ? 16 : 28)
+  const beadMat = glassMat
+  const beads = [0.32, 0.2, 0.26, 0.14].map((size, k) => {
+    const m = new THREE.Mesh(beadGeo, beadMat)
+    m.scale.setScalar(size)
+    m.renderOrder = 1
+    m.userData = { orbit: R + 0.9 + k * 0.25, speed: 0.12 + k * 0.05, phase: k * 1.7, tiltZ: (k - 1.5) * 0.35 }
+    group.add(m)
+    return m
+  })
 
   // Pointer parallax: critically damped springs toward the target tilt.
   const target = { x: 0, y: 0 }
   const tilt = { x: 0, y: 0, vx: 0, vy: 0 }
   let scroll = 0
+  const pointer = { x: 99, y: 99 }
+  const push = { x: 0, v: 0 }
+  let pushTarget = 0
 
   function resize() {
     const { clientWidth: w, clientHeight: h } = canvas
@@ -228,6 +313,25 @@ export function createLoopScene(canvas: HTMLCanvasElement, opts: { reducedMotion
     group.rotation.x = tilt.y * 0.32 + 0.12 + scroll * 0.5
     group.rotation.y = tilt.x * 0.42 + idle - 0.18
     group.rotation.z = scroll * -0.35
+
+    // Pointer → z=0 plane (approximate: ignores the small group tilt, which reads fine).
+    const halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.z
+    uniforms.uPointer.value.set(pointer.x * halfH * camera.aspect, -pointer.y * halfH)
+    // dodge strength eases in/out with its own critically damped spring
+    const kp = (2 * Math.PI / 0.35) ** 2
+    push.v += (-kp * (push.x - pushTarget) - 2 * Math.sqrt(kp) * push.v) * dt
+    push.x += push.v * dt
+    uniforms.uPush.value = push.x
+    const scatter = Math.max(0, (scroll - 0.15) / 0.85) ** 1.4
+    uniforms.uScatter.value = scatter
+
+    const tt = uniforms.uTime.value
+    for (const b of beads) {
+      const u = b.userData as { orbit: number; speed: number; phase: number; tiltZ: number }
+      const a = tt * u.speed + u.phase
+      b.position.set(Math.cos(a) * u.orbit, Math.sin(a) * u.orbit * 0.55, Math.sin(a + u.tiltZ) * 1.2)
+    }
+    glassUniforms.uOpacity.value = 1 - scatter
     renderer.render(scene, camera)
     if (running) raf = requestAnimationFrame(frame)
   }
@@ -253,6 +357,12 @@ export function createLoopScene(canvas: HTMLCanvasElement, opts: { reducedMotion
       target.x = x
       target.y = y
     },
+    setDodge(x, y, active) {
+      if (opts.reducedMotion) return
+      pointer.x = x
+      pointer.y = y
+      pushTarget = active ? 1 : 0
+    },
     setScroll(p) {
       scroll = opts.reducedMotion ? 0 : p
       if (opts.reducedMotion) frame(performance.now())
@@ -263,6 +373,9 @@ export function createLoopScene(canvas: HTMLCanvasElement, opts: { reducedMotion
       ro.disconnect()
       geometry.dispose()
       material.dispose()
+      tube.geometry.dispose()
+      beadGeo.dispose()
+      glassMat.dispose()
       renderer.dispose()
     },
   }
