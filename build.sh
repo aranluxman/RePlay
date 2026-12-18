@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds RePlay.app as a universal (Apple Silicon + Intel) binary, ad-hoc signs it,
+# Builds RePlay.app as a universal (Apple Silicon + Intel) binary, signs it,
 # and zips it to dist/RePlay.zip. Needs only the Xcode Command Line Tools:
 #   xcode-select --install
 set -euo pipefail
@@ -116,10 +116,29 @@ PLIST
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 plutil -lint "$APP/Contents/Info.plist"
 
-# 3. Ad-hoc sign (no Apple Developer account needed). Required to run on Apple Silicon.
-echo "==> Signing (ad-hoc)"
-codesign --force --deep -s - "$APP"
+# 3. Sign. macOS remembers Accessibility and Input Monitoring by the app's signature.
+#    A plain ad-hoc signature changes on every build, so macOS treats each build as a
+#    new app and the permission switches stop working. To keep them working, sign with
+#    the same identity every time:
+#      - SIGN_IDENTITY, if set (for example a "Developer ID Application" certificate);
+#      - otherwise a self-signed "RePlay Self-Signed" certificate made once on this Mac
+#        (scripts/signing_identity.sh) and kept in its own keychain;
+#      - otherwise (CI, or if that fails) ad-hoc, with a requirement that names only
+#        the bundle ID, so it does not depend on this exact build.
+if [[ -z "${SIGN_IDENTITY:-}" && -z "${CI:-}" ]]; then
+    # shellcheck source=scripts/signing_identity.sh
+    source scripts/signing_identity.sh
+    ensure_local_signing_identity || true
+fi
+if [[ -n "${SIGN_IDENTITY:-}" ]]; then
+    echo "==> Signing as \"$SIGN_IDENTITY\""
+    codesign --force --deep ${SIGN_KEYCHAIN:+--keychain "$SIGN_KEYCHAIN"} -s "$SIGN_IDENTITY" "$APP"
+else
+    echo "==> Signing (ad-hoc)"
+    codesign --force --deep -s - -r="designated => identifier \"$BUNDLE_ID\"" "$APP"
+fi
 codesign --verify --verbose "$APP"
+codesign -d -r- "$APP" 2>&1 | grep designated
 
 # 4. Zip with ditto, which keeps the signature and permissions intact.
 echo "==> Zipping"
