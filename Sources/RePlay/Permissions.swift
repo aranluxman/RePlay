@@ -156,6 +156,14 @@ struct PermissionsView: View {
                     .font(.caption)
                     .foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                Text("Already switched on but still marked ✗? That switch belongs to an older copy of RePlay. Select RePlay in the list, click −, then click + and add RePlay from Applications again.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Running from: \(Bundle.main.bundlePath)")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
+                    .textSelection(.enabled)
             }
 
             if model.needsRestart {
